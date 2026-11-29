@@ -110,24 +110,63 @@ function BookingReview() {
   }
 
   // Use the fare saved with the selected trip.
-  const farePerPassenger =
-    trip.farePerPassenger != null
-      ? Number(trip.farePerPassenger)
+  // const farePerPassenger =
+  //   trip.farePerPassenger != null
+  //     ? Number(trip.farePerPassenger)
+  //     : null;
+
+  // const passengerCount = Number(trip.numberOfPassengers);
+
+  // const totalAmount =
+  //   trip.totalFare != null
+  //     ? Number(trip.totalFare)
+  //     : farePerPassenger != null
+  //       ? farePerPassenger * passengerCount
+  //       : null;
+
+  // const validFare =
+  //   totalAmount != null &&
+  //   Number.isFinite(totalAmount) &&
+  //   totalAmount >= 0;
+
+
+const farePerPassenger =
+  trip.farePerPassenger != null
+    ? Number(trip.farePerPassenger)
+    : null;
+
+const passengerCount = Number(trip.numberOfPassengers);
+
+// Original amount before discount
+const originalTotalAmount =
+  trip.originalTotalFare != null
+    ? Number(trip.originalTotalFare)
+    : farePerPassenger != null
+      ? farePerPassenger * passengerCount
       : null;
 
-  const passengerCount = Number(trip.numberOfPassengers);
+// Discount details
 
-  const totalAmount =
-    trip.totalFare != null
-      ? Number(trip.totalFare)
-      : farePerPassenger != null
-        ? farePerPassenger * passengerCount
-        : null;
+// const discountAmount = Number(trip.discountAmount || 0);
+// const discountPercentage = Number(trip.discountPercentage || 0);
 
-  const validFare =
-    totalAmount != null &&
-    Number.isFinite(totalAmount) &&
-    totalAmount >= 0;
+
+const discountAmount = Number(trip.discountAmount ?? 0);
+const discountPercentage = Number(trip.discountPercentage ?? 0);
+
+// Final estimated amount
+const totalAmount =
+  trip.totalFare != null
+    ? Number(trip.totalFare)
+    : originalTotalAmount != null
+      ? originalTotalAmount - discountAmount
+      : null;
+
+const validFare =
+  totalAmount != null &&
+  Number.isFinite(totalAmount) &&
+  totalAmount >= 0;
+
 
   const vehicleName =
     trip.vehicleName ||
@@ -319,7 +358,7 @@ function BookingReview() {
                 Fare summary
               </h2>
 
-              <div className="space-y-3 text-sm">
+              {/* <div className="space-y-3 text-sm">
                 <div className="flex items-start justify-between gap-4 text-gray-600">
                   <span>
                     Fare per passenger × {passengerCount}
@@ -341,8 +380,54 @@ function BookingReview() {
                     {formatFare(totalAmount)}
                   </span>
                 </div>
-              </div>
+              </div>*/}
+
+
+              
+<div className="space-y-3 text-sm">
+  <div className="flex items-center justify-between gap-4 text-gray-600">
+    <span>Fare per passenger × {passengerCount}</span>
+    <span className="font-medium">
+      {formatFare(farePerPassenger)} × {passengerCount}
+    </span>
+  </div>
+
+  <div className="flex items-center justify-between gap-4 text-gray-600">
+    <span>Original total fare</span>
+    <span className="font-medium">
+      {formatFare(originalTotalAmount)}
+    </span>
+  </div>
+
+  {discountPercentage > 0 && discountAmount > 0 && (
+    <div className="flex items-center justify-between gap-4 text-green-700">
+      <span>December promotion ({discountPercentage}% off)</span>
+      <span className="font-semibold">
+        -{formatFare(discountAmount)}
+      </span>
+    </div>
+  )}
+
+  <hr className="border-dashed border-gray-200" />
+
+  <div className="flex items-center justify-between gap-4">
+    <span className="font-semibold text-gray-900">
+      Total amount
+    </span>
+    <span className="text-right text-2xl font-bold text-teal-700">
+      {formatFare(totalAmount)}
+    </span>
+  </div>
+
+  {discountPercentage > 0 && discountAmount > 0 && (
+    <p className="text-xs font-medium text-green-700">
+      Congratulations! You qualify for our 10% December promotion.
+    </p>
+  )}
+</div>
+
             </section>
+
 
             <div className="flex items-start gap-3 rounded-lg bg-gray-50 p-4">
               <ShieldCheck
@@ -354,7 +439,7 @@ function BookingReview() {
                 Your booking is not yet confirmed, and payment must be
                 completed according to the selected payment method.
               </p>
-            </div>
+            </div> 
 
             <button
               type="button"

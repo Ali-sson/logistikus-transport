@@ -2,11 +2,11 @@
 const express = require("express");
 const router = express.Router();
 
-const { createBooking } = require("../controllers/bookingController");
+const {
+  createBooking,
+} = require("../controllers/bookingController");
 
-router.post("/", (req, res, next) => {
-  console.log("BOOKING ROUTE REACHED");
-  next();
-}, createBooking);
+// Create booking
+router.post("/", createBooking);
 
 module.exports = router;

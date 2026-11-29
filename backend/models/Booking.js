@@ -109,11 +109,47 @@ adminNotificationEmailSent: {
       default: "pending",
     },
 
+    // totalAmount: {
+    //   type: Number,
+    //   required: true,
+    //   min: 0,
+    // },
+
+
+    // ============================================
+
+        // December promotional discount
+
+
+
+   originalAmount: {
+  type: Number,
+  required: true,
+  min: 0,
+},
+
+    discountAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    discountPercentage: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+
     totalAmount: {
       type: Number,
       required: true,
       min: 0,
     },
+
+    // =======================================
+
+
   },
   { timestamps: true }
 );

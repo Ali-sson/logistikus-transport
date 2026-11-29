@@ -41,15 +41,40 @@ function Payment() {
   }
 
   // These fares must match the backend's official fares.
-  const vehicleFares = {
-    regular: 12000,
-    luxury: 25000,
-  };
+  // const vehicleFares = {
+  //   regular: 12000,
+  //   luxury: 25000,
+  // };
 
-  const farePerPassenger = vehicleFares[trip.vehicleType] ?? 0;
+  // const farePerPassenger = vehicleFares[trip.vehicleType] ?? 0;
 
-  const totalAmount =
-    farePerPassenger * Number(trip.numberOfPassengers);
+  // const totalAmount =
+  //   farePerPassenger * Number(trip.numberOfPassengers);
+
+  // ===================================================
+
+
+
+const farePerPassenger = Number(trip.farePerPassenger || 0);
+const passengerCount = Number(trip.numberOfPassengers);
+
+// Original fare before discount
+const originalTotalAmount =
+  Number(trip.originalTotalFare ?? farePerPassenger * passengerCount);
+
+// Discount details
+const discountAmount = Number(trip.discountAmount || 0);
+const discountPercentage = Number(trip.discountPercentage || 0);
+
+// Estimated amount after discount
+const totalAmount = Number(
+  trip.totalFare ?? originalTotalAmount - discountAmount
+);
+
+
+
+
+  // =======================================================
 
   const vehicleName =
     trip.vehicleType === "luxury" ? "Luxury" : "Regular";
@@ -65,11 +90,25 @@ function Payment() {
       setLoading(true);
 
       // Check that the selected trip includes the required details.
+      // if (
+      //   !trip.departureTime ||
+      //   !trip.vehicleType ||
+      //   !vehicleFares[trip.vehicleType]
+
+      // ===============================
+
       if (
-        !trip.departureTime ||
-        !trip.vehicleType ||
-        !vehicleFares[trip.vehicleType]
-      ) {
+  !trip.departureTime ||
+  !trip.vehicleType ||
+  !trip.tripId ||
+  !Number.isFinite(farePerPassenger) ||
+  farePerPassenger <= 0
+)
+
+
+
+      // ==============================
+       {
         throw new Error(
           "Your departure time or vehicle type is missing. Please return to the trip selection page and select them again."
         );
@@ -123,16 +162,37 @@ body: JSON.stringify({
 
       // Step 2: Use the booking saved by the backend.
       // The backend calculates the official amount in naira.
-      const confirmedAmount = Number(booking.totalAmount);
+      // const confirmedAmount = Number(booking.totalAmount);
 
-      if (
-        !Number.isFinite(confirmedAmount) ||
-        confirmedAmount !== totalAmount
-      ) {
-        throw new Error(
-          "The booking amount does not match the selected fare. Please contact support before trying again."
-        );
-      }
+      // if (
+      //   !Number.isFinite(confirmedAmount) ||
+      //   confirmedAmount !== totalAmount
+      // ) {
+      //   throw new Error(
+      //     "The booking amount does not match the selected fare. Please contact support before trying again."
+      //   );
+      // }
+
+
+// ===============================================================
+const confirmedAmount = Number(booking.totalAmount);
+
+if (
+  !Number.isFinite(confirmedAmount) ||
+  confirmedAmount <= 0 ||
+  confirmedAmount !== totalAmount
+) {
+  throw new Error(
+    "The booking amount does not match the displayed fare. Please return to booking review and try again."
+  );
+}
+
+
+
+
+// =================================================================
+
+
 
       // Step 3: Ask the backend to initialize Paystack.
       const paymentResponse = await fetch(
@@ -232,31 +292,49 @@ body: JSON.stringify({
               </div>
             </div>
 
-            <div className="mt-6 space-y-3">
-              <div className="flex justify-between gap-4 text-sm text-gray-600">
-                <span>Fare per passenger</span>
-                <span className="font-medium">
-                  ₦{farePerPassenger.toLocaleString("en-NG")}
-                </span>
-              </div>
+           
+<div className="mt-6 space-y-3">
+  <div className="flex justify-between gap-4 text-sm text-gray-600">
+    <span>Fare per passenger</span>
+    <span className="font-medium">
+      ₦{farePerPassenger.toLocaleString("en-NG")}
+    </span>
+  </div>
 
-              <div className="flex justify-between text-sm text-gray-600">
-                <span>Number of passengers</span>
-                <span>{trip.numberOfPassengers}</span>
-              </div>
+  <div className="flex justify-between gap-4 text-sm text-gray-600">
+    <span>Number of passengers</span>
+    <span>{passengerCount}</span>
+  </div>
 
-              <hr className="border-gray-200" />
+  <div className="flex justify-between gap-4 text-sm text-gray-600">
+    <span>Original total fare</span>
+    <span className="font-medium">
+      ₦{originalTotalAmount.toLocaleString("en-NG")}
+    </span>
+  </div>
 
-              <div className="flex items-center justify-between gap-4">
-                <span className="font-semibold text-gray-900">
-                  Total to pay
-                </span>
+  {discountPercentage > 0 && discountAmount > 0 && (
+    <div className="flex justify-between gap-4 text-sm text-green-700">
+      <span>December promotion ({discountPercentage}% off)</span>
+      <span className="font-semibold">
+        -₦{discountAmount.toLocaleString("en-NG")}
+      </span>
+    </div>
+  )}
 
-                <span className="text-2xl font-bold text-teal-700">
-                  ₦{totalAmount.toLocaleString("en-NG")}
-                </span>
-              </div>
-            </div>
+  <hr className="border-gray-200" />
+
+  <div className="flex items-center justify-between gap-4">
+    <span className="font-semibold text-gray-900">
+      Total to pay
+    </span>
+
+    <span className="text-2xl font-bold text-teal-700">
+      ₦{totalAmount.toLocaleString("en-NG")}
+    </span>
+  </div>
+</div>
+
 
             <div className="mt-6 rounded-xl border border-teal-100 bg-teal-50 p-4">
               <div className="flex items-start gap-3">

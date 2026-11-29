@@ -21,11 +21,25 @@ async function initializePayment(req, res) {
       });
     }
 
+
+
     if (booking.paymentStatus === "paid") {
-      return res.status(400).json({
-        message: "This booking has already been paid for.",
-      });
-    }
+  return res.status(200).json({
+    message: "This booking has already been paid for.",
+    booking: {
+      bookingReference: booking.bookingReference,
+      paymentStatus: booking.paymentStatus,
+      bookingStatus: booking.bookingStatus,
+      totalAmount: booking.totalAmount,
+    },
+  });
+}
+
+    // if (booking.paymentStatus === "paid") {
+    //   return res.status(400).json({
+    //     message: "This booking has already been paid for.",
+    //   });
+    // }
 
     if (
       !booking.passengerEmail ||
@@ -44,8 +58,11 @@ async function initializePayment(req, res) {
         email: booking.passengerEmail,
         amount,
         currency: "NGN",
-        callback_url:
-         "https://logistikustravels.com/payment-callback",
+        callback_url: process.env.PAYSTACK_CALLBACK_URL,
+        // callback_url:
+
+        // // "http://localhost:5173/payment-callback",
+        //  "https://logistikustravels.com/payment-callback",
         metadata: {
           bookingId: booking._id.toString(),
           bookingReference: booking.bookingReference,
@@ -144,6 +161,34 @@ async function verifyPayment(req, res) {
         message: "Payment reference does not match the booking.",
       });
     }
+
+    if (booking.paymentStatus === "paid") {
+  if (booking.paystackReference !== reference) {
+    return res.status(409).json({
+      message: "This booking has already been paid using another transaction.",
+    });
+  }
+
+  return res.status(200).json({
+    message: "Payment has already been verified.",
+    booking: {
+      bookingReference: booking.bookingReference,
+      origin: booking.origin,
+      destination: booking.destination,
+      travelDate: booking.travelDate,
+      departureTime: booking.departureTime,
+      vehicleType: booking.vehicleType,
+      numberOfPassengers: booking.numberOfPassengers,
+      seatNumbers: booking.seatNumbers,
+      totalAmount: booking.totalAmount,
+      paymentStatus: booking.paymentStatus,
+      bookingStatus: booking.bookingStatus,
+      passengerName: booking.passengerName,
+      passengerPhone: booking.passengerPhone,
+      passengerEmail: booking.passengerEmail,
+    },
+  });
+}
 
     // Mark payment as successful.
     booking.paymentStatus = "paid";

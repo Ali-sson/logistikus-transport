@@ -77,9 +77,72 @@ function BookingForm() {
     (trip) => trip._id === selectedTripId
   );
 
-  const passengerCount = Number(passengers);
-  const farePerPassenger = selectedTrip?.farePerPassenger || 0;
-  const totalFare = farePerPassenger * passengerCount;
+  // addition here
+
+  // const passengerCount = Number(passengers);
+  // const farePerPassenger = selectedTrip?.farePerPassenger || 0;
+  // const totalFare = farePerPassenger * passengerCount;
+
+
+
+const passengerCount = Number(passengers);
+const farePerPassenger = selectedTrip?.farePerPassenger || 0;
+
+// Original fare for all passengers
+const originalTotalFare = farePerPassenger * passengerCount;
+
+// Get today's date in Nigerian time
+const getLagosDate = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const values = {};
+  parts.forEach(({ type, value }) => {
+    values[type] = value;
+  });
+
+  return `${values.year}-${values.month}-${values.day}`;
+};
+
+const bookingDate = getLagosDate();
+
+// Check booking date and travel date
+const isBookingEligible =
+  bookingDate >= "2026-12-01" &&
+  bookingDate <= "2026-12-07";
+
+const isTravelEligible =
+  travelDate >= "2026-12-01" &&
+  travelDate <= "2026-12-07";
+
+// Both dates must qualify
+const isPromotionEligible =
+  isBookingEligible && isTravelEligible;
+
+// Calculate discount
+const discountPercentage = isPromotionEligible ? 10 : 0;
+
+const discountAmount = isPromotionEligible
+  ? Math.round(originalTotalFare * 0.10)
+  : 0;
+
+// Final amount customer pays
+const totalFare = originalTotalFare - discountAmount;
+
+
+
+
+
+
+
+
+
+
+  // ===================================================================
 
   function resetTripSelection() {
     setSelectedTripId("");
@@ -160,7 +223,13 @@ function BookingForm() {
       vehicleCapacity: selectedTrip.capacity,
       numberOfPassengers: passengerCount,
       farePerPassenger: selectedTrip.farePerPassenger,
-      totalFare,
+      // totalFare,
+
+      originalTotalFare,
+discountAmount,
+discountPercentage,
+totalFare,
+      
     };
 
     sessionStorage.setItem(
@@ -409,8 +478,8 @@ function BookingForm() {
               </select>
             </div>
           </div>
-
-          {/* Fare summary */}
+{/* 
+          {/* Fare summary 
           <div className="rounded-lg bg-gray-50 p-4 md:col-span-2 lg:col-span-3">
             <p className="text-sm text-gray-500">Total estimated fare</p>
 
@@ -429,7 +498,80 @@ function BookingForm() {
                   : "12:00 PM"}
               </p>
             )}
-          </div>
+          </div> */}
+
+
+
+{/* Fare summary */}
+<div className="rounded-lg bg-gray-50 p-4 md:col-span-2 lg:col-span-3">
+
+  <p className="text-sm font-semibold text-brand-blue">
+    Booking summary
+  </p>
+
+  {selectedTrip && (
+    <>
+      <div className="mt-3 flex justify-between text-sm text-gray-600">
+        <span>Fare per passenger</span>
+        <span>₦{farePerPassenger.toLocaleString("en-NG")}</span>
+      </div>
+
+      <div className="mt-2 flex justify-between text-sm text-gray-600">
+        <span>Number of passengers</span>
+        <span>{passengerCount}</span>
+      </div>
+
+      <div className="mt-2 flex justify-between text-sm text-gray-600">
+        <span>Original total fare</span>
+        <span>₦{originalTotalFare.toLocaleString("en-NG")}</span>
+      </div>
+
+      {isPromotionEligible && (
+        <div className="mt-3 flex justify-between text-sm font-semibold text-green-600">
+          <span>December promotion (10%)</span>
+          <span>
+            -₦{discountAmount.toLocaleString("en-NG")}
+          </span>
+        </div>
+      )}
+
+      <div className="mt-4 border-t border-gray-200 pt-3">
+        <p className="text-sm text-gray-500">
+          Total amount to pay
+        </p>
+
+        <p className="mt-1 text-2xl font-bold text-brand-blue">
+          ₦{totalFare.toLocaleString("en-NG")}
+        </p>
+      </div>
+
+      {isPromotionEligible && (
+        <p className="mt-2 text-sm font-medium text-green-600">
+          Congratulations! Your 10% December discount has been applied.
+        </p>
+      )}
+
+      <p className="mt-2 text-sm text-gray-500">
+        {passengerCount} passenger
+        {passengerCount === 1 ? "" : "s"} × ₦
+        {farePerPassenger.toLocaleString("en-NG")}
+        {" · "}
+        {selectedTrip.departureTime === "07:00"
+          ? "7:00 AM"
+          : "12:00 PM"}
+      </p>
+    </>
+  )}
+
+  {!selectedTrip && (
+    <>
+      <p className="mt-2 text-sm text-gray-500">
+        Select an available departure to see your fare.
+      </p>
+    </>
+  )}
+</div>
+
 
           {error && (
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 md:col-span-2 lg:col-span-3">

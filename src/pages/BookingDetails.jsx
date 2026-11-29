@@ -141,6 +141,7 @@ function BookingDetails() {
             </p>
 
             {/* Trip summary */}
+
             {tripDetails && (
               <div className="mt-7 rounded-xl border border-gray-200 bg-gray-50 p-5">
                 <h2 className="text-base font-bold text-brand-blue">
@@ -215,18 +216,40 @@ function BookingDetails() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between gap-3 border-t border-gray-200 pt-4">
-                  <div className="flex items-center gap-2">
-                    <Banknote size={20} className="text-brand-teal" />
-                    <span className="text-sm font-medium text-gray-600">
-                      Total fare
-                    </span>
-                  </div>
+             
+<div className="mt-5 space-y-3 border-t border-gray-200 pt-4">
+  <div className="flex justify-between gap-3 text-sm">
+    <span className="text-gray-600">Original total fare</span>
+    <span className="font-medium text-gray-800">
+      {formatFare(tripDetails.originalTotalFare)}
+    </span>
+  </div>
 
-                  <p className="text-lg font-bold text-brand-blue">
-                    {formatFare(tripDetails.totalFare)}
-                  </p>
-                </div>
+  {tripDetails.discountAmount > 0 && (
+    <div className="flex justify-between gap-3 text-sm">
+      <span className="font-medium text-green-700">
+        December promotion (10% off)
+      </span>
+      <span className="font-semibold text-green-700">
+        -{formatFare(tripDetails.discountAmount)}
+      </span>
+    </div>
+  )}
+
+  <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-3">
+    <div className="flex items-center gap-2">
+      <Banknote size={20} className="text-brand-teal" />
+      <span className="font-semibold text-gray-700">
+        Total to pay
+      </span>
+    </div>
+
+    <p className="text-lg font-bold text-brand-blue">
+      {formatFare(tripDetails.totalFare)}
+    </p>
+  </div>
+</div>
+
               </div>
             )}
 

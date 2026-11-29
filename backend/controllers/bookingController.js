@@ -1,8 +1,72 @@
-
+const calculateDecemberDiscount = require("../utils/calculateDecemberDiscount");
 const Booking = require("../models/Booking");
 const Trip = require("../models/Trip");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
+
+// ====================================================
+  
+// December 2026 promotional discount
+// const calculateDecemberDiscount = (amount, travelDate) => {
+
+//   const getLagosDate = (date) => {
+//     const dateParts = new Intl.DateTimeFormat("en-CA", {
+//       timeZone: "Africa/Lagos",
+//       year: "numeric",
+//       month: "2-digit",
+//       day: "2-digit",
+//     }).formatToParts(date);
+
+//     const dateValues = {};
+
+//     dateParts.forEach(({ type, value }) => {
+//       dateValues[type] = value;
+//     });
+
+//     return `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
+//   };
+
+//   // Get booking date and travel date
+//   const bookingDate = getLagosDate(new Date());
+//   // const travelDateString = getLagosDate(new Date(travelDate));
+
+//   const travelDateString = new Date(travelDate)
+//   .toISOString()
+//   .slice(0, 10);
+
+//   // Check booking date
+//   const validBookingDate =
+//     bookingDate >= "2026-12-01" &&
+//     bookingDate <= "2026-12-07";
+
+//   // Check travel date
+//   const validTravelDate =
+//     travelDateString >= "2026-12-01" &&
+//     travelDateString <= "2026-12-07";
+
+//   // Both dates must qualify
+//   if (!validBookingDate || !validTravelDate) {
+//     return {
+//       originalAmount: amount,
+//       discountAmount: 0,
+//       discountPercentage: 0,
+//       totalAmount: amount,
+//     };
+//   }
+
+//   const discountAmount = Math.round(amount * 0.10);
+
+//   return {
+//     originalAmount: amount,
+//     discountAmount,
+//     discountPercentage: 10,
+//     totalAmount: amount - discountAmount,
+//   };
+// };
+
+
+
+// ===================================================
 
 // Create a new booking
 const createBooking = async (req, res) => {
@@ -108,36 +172,97 @@ const createBooking = async (req, res) => {
     // 9. Assign seats automatically.
     const seatNumbers = availableSeats.slice(0, passengerCount);
 
-    // 10. Calculate the official fare from the saved trip.
-    const farePerPassenger = trip.farePerPassenger;
-    const totalAmount = farePerPassenger * passengerCount;
+
+    // =========================================
+
+    // // 10. Calculate the official fare from the saved trip.
+    // const farePerPassenger = trip.farePerPassenger;
+    // const totalAmount = farePerPassenger * passengerCount;
+
+
+    // 10. Calculate the original trip fare.
+const farePerPassenger = trip.farePerPassenger;
+
+const originalAmount =
+  farePerPassenger * passengerCount;
+
+// 11. Calculate December promotional discount.
+const discountDetails = calculateDecemberDiscount(
+  originalAmount,
+  trip.travelDate
+);
+
+const {
+  discountAmount,
+  discountPercentage,
+  totalAmount,
+} = discountDetails;
+
+
+
+    // ==================================================
 
     // 11. Generate a unique booking reference.
     const bookingReference =
       "LOG-" + crypto.randomBytes(5).toString("hex").toUpperCase();
 
-    // 12. Save the booking with details from the database trip.
-    const booking = await Booking.create({
-      tripId: trip._id,
-      bookingReference,
-      passengerName: passengerName.trim(),
-      passengerPhone: passengerPhone.trim(),
-      passengerEmail: email,
+    // // 12. Save the booking with details from the database trip.
+    // const booking = await Booking.create({
+    //   tripId: trip._id,
+    //   bookingReference,
+    //   passengerName: passengerName.trim(),
+    //   passengerPhone: passengerPhone.trim(),
+    //   passengerEmail: email,
 
-      origin: trip.origin,
-      destination: trip.destination,
-      travelDate: trip.travelDate,
-      departureTime: trip.departureTime,
-      vehicleType: trip.vehicleType,
+    //   origin: trip.origin,
+    //   destination: trip.destination,
+    //   travelDate: trip.travelDate,
+    //   departureTime: trip.departureTime,
+    //   vehicleType: trip.vehicleType,
 
-      farePerPassenger,
-      numberOfPassengers: passengerCount,
-      seatNumbers,
-      totalAmount,
+    //   farePerPassenger,
+    //   numberOfPassengers: passengerCount,
+    //   seatNumbers,
+    //   totalAmount,
 
-      paymentStatus: "pending",
-      bookingStatus: "pending",
-    });
+    //   paymentStatus: "pending",
+    //   bookingStatus: "pending",
+    // });
+
+
+    // ===============================================================
+      const booking = await Booking.create({
+  tripId: trip._id,
+  bookingReference,
+
+  passengerName: passengerName.trim(),
+  passengerPhone: passengerPhone.trim(),
+  passengerEmail: email,
+
+  origin: trip.origin,
+  destination: trip.destination,
+  travelDate: trip.travelDate,
+  departureTime: trip.departureTime,
+  vehicleType: trip.vehicleType,
+
+  farePerPassenger,
+  numberOfPassengers: passengerCount,
+  seatNumbers,
+
+  // December promotion details
+  originalAmount,
+  discountAmount,
+  discountPercentage,
+
+  // Final amount customer pays
+  totalAmount,
+
+  paymentStatus: "pending",
+  bookingStatus: "pending",
+});
+
+
+    // ============================================================
 
     // 13. Return the saved booking to the frontend.
     return res.status(201).json({
@@ -160,6 +285,13 @@ const createBooking = async (req, res) => {
         totalAmount: booking.totalAmount,
         paymentStatus: booking.paymentStatus,
         bookingStatus: booking.bookingStatus,
+
+        // December promotion details
+
+        originalAmount: booking.originalAmount,
+discountAmount: booking.discountAmount,
+discountPercentage: booking.discountPercentage,
+
       },
     });
   } catch (error) {
