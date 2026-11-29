@@ -96,6 +96,12 @@ const originalTotalFare =
   farePerPassenger * passengerCount;
 
 // Check booking date
+
+// Get current booking date in Nigeria
+const bookingDate = new Date().toLocaleDateString("en-CA", {
+  timeZone: "Africa/Lagos",
+});
+
 const isBookingEligible =
   bookingDate >= "2026-11-29" &&
   bookingDate <= "2026-12-07";
