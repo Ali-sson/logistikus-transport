@@ -19,6 +19,8 @@ import TestTrips from "./TestTrips";
 import AdminLogin from "./pages/AdminLogin";
 import ScrollToHash from "./components/ScrollToHash";
 
+import PromotionPopup from "./components/PromotionPopup";
+
 function ProtectedAdminRoute({ children }) {
   const token = sessionStorage.getItem("adminToken");
 
@@ -35,7 +37,15 @@ function App() {
     <ScrollToHash/>
       <Routes>
         {/* Homepage */}
-        <Route path="/" element={<Home />} />
+        <Route
+  path="/"
+  element={
+    <>
+      <PromotionPopup />
+      <Home />
+    </>
+  }
+/>
         {/* About Page */}
         <Route path="/about" element={<About />} />
          <Route path="/contact" element={<Contact />} />
