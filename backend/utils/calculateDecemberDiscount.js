@@ -28,7 +28,7 @@ const calculateDecemberDiscount = (
     .slice(0, 10);
 
   const validBookingDate =
-    bookingDate >= "2026-12-01" &&
+    bookingDate >= "2026-12-29" &&
     bookingDate <= "2026-12-07";
 
   const validTravelDate =
