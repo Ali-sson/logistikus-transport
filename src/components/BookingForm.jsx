@@ -86,54 +86,40 @@ function BookingForm() {
 
 
 const passengerCount = Number(passengers);
-const farePerPassenger = selectedTrip?.farePerPassenger || 0;
 
-// Original fare for all passengers
-const originalTotalFare = farePerPassenger * passengerCount;
+const farePerPassenger = Number(
+  selectedTrip?.farePerPassenger ?? 0
+);
 
-// Get today's date in Nigerian time
-const getLagosDate = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
+// Calculate original fare
+const originalTotalFare =
+  farePerPassenger * passengerCount;
 
-  const values = {};
-  parts.forEach(({ type, value }) => {
-    values[type] = value;
-  });
-
-  return `${values.year}-${values.month}-${values.day}`;
-};
-
-const bookingDate = getLagosDate();
-
-// Check booking date and travel date
+// Check booking date
 const isBookingEligible =
-  bookingDate >= "2026-12-01" &&
+  bookingDate >= "2026-11-29" &&
   bookingDate <= "2026-12-07";
 
+// Check travel date
 const isTravelEligible =
   travelDate >= "2026-12-01" &&
   travelDate <= "2026-12-07";
 
-// Both dates must qualify
+// Both conditions must be satisfied
 const isPromotionEligible =
   isBookingEligible && isTravelEligible;
 
-// Calculate discount
-const discountPercentage = isPromotionEligible ? 10 : 0;
+// Calculate 10% discount
+const discountPercentage =
+  isPromotionEligible ? 10 : 0;
 
 const discountAmount = isPromotionEligible
   ? Math.round(originalTotalFare * 0.10)
   : 0;
 
-// Final amount customer pays
-const totalFare = originalTotalFare - discountAmount;
-
-
+// Final amount
+const totalFare =
+  originalTotalFare - discountAmount;
 
 
 
