@@ -1,74 +1,77 @@
-const calculateDecemberDiscount = require("../utils/calculateDecemberDiscount");
+
 const Booking = require("../models/Booking");
 const Trip = require("../models/Trip");
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 
-// ====================================================
-  
-// December 2026 promotional discount
-// const calculateDecemberDiscount = (amount, travelDate) => {
+// ======================================================
+// CHONG DOVETAIL EVENT COUPON
+// ======================================================
 
-//   const getLagosDate = (date) => {
-//     const dateParts = new Intl.DateTimeFormat("en-CA", {
-//       timeZone: "Africa/Lagos",
-//       year: "numeric",
-//       month: "2-digit",
-//       day: "2-digit",
-//     }).formatToParts(date);
+const validateEventCoupon = (couponCode, trip) => {
+  if (!couponCode) {
+    return {
+      valid: true,
+      couponCode: "",
+      discountPercentage: 0,
+    };
+  }
 
-//     const dateValues = {};
+  if (couponCode !== "CHONG10") {
+    return {
+      valid: false,
+      message: "Invalid coupon code.",
+    };
+  }
 
-//     dateParts.forEach(({ type, value }) => {
-//       dateValues[type] = value;
-//     });
+  // Both travel directions are eligible.
+  const eligibleRoute =
+    (trip.origin === "Kaduna" && trip.destination === "Abuja") ||
+    (trip.origin === "Abuja" && trip.destination === "Kaduna");
 
-//     return `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
-//   };
+  if (!eligibleRoute) {
+    return {
+      valid: false,
+      message: "This coupon is not valid for the selected route.",
+    };
+  }
 
-//   // Get booking date and travel date
-//   const bookingDate = getLagosDate(new Date());
-//   // const travelDateString = getLagosDate(new Date(travelDate));
+  // Compare the trip's calendar date.
+  if (
+    !trip.travelDate ||
+    Number.isNaN(new Date(trip.travelDate).getTime())
+  ) {
+    return {
+      valid: false,
+      message: "The selected travel date is invalid.",
+    };
+  }
 
-//   const travelDateString = new Date(travelDate)
-//   .toISOString()
-//   .slice(0, 10);
+  const travelDate = new Date(trip.travelDate)
+    .toISOString()
+    .slice(0, 10);
 
-//   // Check booking date
-//   const validBookingDate =
-//     bookingDate >= "2026-12-01" &&
-//     bookingDate <= "2026-12-07";
+  if (
+    travelDate < "2026-12-24" ||
+    travelDate > "2026-12-30"
+  ) {
+    return {
+      valid: false,
+      message: "CHONG10 is valid only for travel dates between 24 and 30 December 2026.",
+    };
+  }
 
-//   // Check travel date
-//   const validTravelDate =
-//     travelDateString >= "2026-12-01" &&
-//     travelDateString <= "2026-12-07";
+  return {
+    valid: true,
+    couponCode: "CHONG10",
+    discountPercentage: 10,
+  };
+};
 
-//   // Both dates must qualify
-//   if (!validBookingDate || !validTravelDate) {
-//     return {
-//       originalAmount: amount,
-//       discountAmount: 0,
-//       discountPercentage: 0,
-//       totalAmount: amount,
-//     };
-//   }
+// ======================================================
+// CREATE A NEW BOOKING
+// ======================================================
 
-//   const discountAmount = Math.round(amount * 0.10);
-
-//   return {
-//     originalAmount: amount,
-//     discountAmount,
-//     discountPercentage: 10,
-//     totalAmount: amount - discountAmount,
-//   };
-// };
-
-
-
-// ===================================================
-
-// Create a new booking
 const createBooking = async (req, res) => {
   try {
     const {
@@ -77,9 +80,10 @@ const createBooking = async (req, res) => {
       passengerPhone,
       passengerEmail,
       numberOfPassengers,
+      couponCode,
     } = req.body;
 
-    // 1. Validate passenger information.
+    // 1. Validate required information
     if (
       !tripId ||
       !passengerName?.trim() ||
@@ -94,14 +98,29 @@ const createBooking = async (req, res) => {
       });
     }
 
-    // 2. Check that tripId is a valid MongoDB ID.
+    // 2. Validate coupon input type
+    if (
+      couponCode !== undefined &&
+      couponCode !== null &&
+      typeof couponCode !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Invalid coupon code.",
+      });
+    }
+
+    const normalizedCouponCode = (couponCode || "")
+      .trim()
+      .toUpperCase();
+
+    // 3. Validate MongoDB trip ID
     if (!mongoose.isValidObjectId(tripId)) {
       return res.status(400).json({
         message: "The selected trip ID is invalid. Please select a trip again.",
       });
     }
 
-    // 3. Find the actual scheduled trip in MongoDB.
+    // 4. Retrieve scheduled trip
     const trip = await Trip.findById(tripId);
 
     if (!trip) {
@@ -116,7 +135,7 @@ const createBooking = async (req, res) => {
       });
     }
 
-    // 4. Validate the number of passengers.
+    // 5. Validate passenger count
     const passengerCount = Number(numberOfPassengers);
 
     if (!Number.isInteger(passengerCount) || passengerCount < 1) {
@@ -131,7 +150,7 @@ const createBooking = async (req, res) => {
       });
     }
 
-    // 5. Validate the passenger email format.
+    // 6. Validate passenger email
     const email = passengerEmail.trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -140,19 +159,81 @@ const createBooking = async (req, res) => {
       });
     }
 
-    // 6. Find bookings belonging to this exact scheduled trip.
-    // Cancelled bookings do not occupy seats.
+    // 7. Validate official fare
+    const farePerPassenger = Number(trip.farePerPassenger);
+
+    if (
+      !Number.isFinite(farePerPassenger) ||
+      farePerPassenger <= 0
+    ) {
+      return res.status(400).json({
+        message: "The fare for this trip is invalid. Please contact support.",
+      });
+    }
+
+    // 8. Calculate original fare
+    const originalTotalAmount =
+      farePerPassenger * passengerCount;
+
+    if (
+      !Number.isSafeInteger(originalTotalAmount) ||
+      originalTotalAmount <= 0
+    ) {
+      return res.status(400).json({
+        message: "Unable to calculate the booking amount.",
+      });
+    }
+
+    // 9. Validate coupon against actual database trip
+    const couponResult = validateEventCoupon(
+      normalizedCouponCode,
+      trip
+    );
+
+    if (!couponResult.valid) {
+      return res.status(400).json({
+        message: couponResult.message,
+      });
+    }
+
+    // 10. Calculate discount
+    const discountPercentage =
+      couponResult.discountPercentage;
+
+    const discountAmount =
+      Math.round(
+        originalTotalAmount * (discountPercentage / 100)
+      );
+
+    // 11. Calculate final payable amount
+    const totalAmount =
+      originalTotalAmount - discountAmount;
+
+  
+
+    if (
+      !Number.isSafeInteger(totalAmount) ||
+      totalAmount <= 0
+    ) {
+      return res.status(400).json({
+        message: "Unable to calculate the final booking amount.",
+      });
+    }
+
+    // 12. Retrieve existing bookings for this trip
     const existingBookings = await Booking.find({
       tripId: trip._id,
       bookingStatus: { $ne: "cancelled" },
     }).select("seatNumbers");
 
-    // 7. Collect the seat numbers already assigned.
+    // 13. Identify occupied seats
     const occupiedSeats = new Set(
-      existingBookings.flatMap((booking) => booking.seatNumbers || [])
+      existingBookings.flatMap(
+        (booking) => booking.seatNumbers || []
+      )
     );
 
-    // 8. Find enough free seats.
+    // 14. Find available seats
     const availableSeats = [];
 
     for (let seat = 1; seat <= trip.capacity; seat++) {
@@ -169,131 +250,79 @@ const createBooking = async (req, res) => {
       });
     }
 
-    // 9. Assign seats automatically.
-    const seatNumbers = availableSeats.slice(0, passengerCount);
+    // 15. 
+   // Pending bookings do not occupy seats.
+// Seats are allocated only after successful payment verification.
+const seatNumbers = [];
 
-
-    // =========================================
-
-    // // 10. Calculate the official fare from the saved trip.
-    // const farePerPassenger = trip.farePerPassenger;
-    // const totalAmount = farePerPassenger * passengerCount;
-
-
-    // 10. Calculate the original trip fare.
-const farePerPassenger = trip.farePerPassenger;
-
-const originalAmount =
-  farePerPassenger * passengerCount;
-
-// 11. Calculate December promotional discount.
-const discountDetails = calculateDecemberDiscount(
-  originalAmount,
-  trip.travelDate
-);
-
-const {
-  discountAmount,
-  discountPercentage,
-  totalAmount,
-} = discountDetails;
-
-
-
-    // ==================================================
-
-    // 11. Generate a unique booking reference.
+    // 16. Generate unique booking reference
     const bookingReference =
-      "LOG-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+      "LOG-" +
+      crypto.randomBytes(5).toString("hex").toUpperCase();
 
-    // // 12. Save the booking with details from the database trip.
-    // const booking = await Booking.create({
-    //   tripId: trip._id,
-    //   bookingReference,
-    //   passengerName: passengerName.trim(),
-    //   passengerPhone: passengerPhone.trim(),
-    //   passengerEmail: email,
+    // 17. Create booking
+    const booking = await Booking.create({
+      tripId: trip._id,
+      bookingReference,
 
-    //   origin: trip.origin,
-    //   destination: trip.destination,
-    //   travelDate: trip.travelDate,
-    //   departureTime: trip.departureTime,
-    //   vehicleType: trip.vehicleType,
+      passengerName: passengerName.trim(),
+      passengerPhone: passengerPhone.trim(),
+      passengerEmail: email,
 
-    //   farePerPassenger,
-    //   numberOfPassengers: passengerCount,
-    //   seatNumbers,
-    //   totalAmount,
+      origin: trip.origin,
+      destination: trip.destination,
+      travelDate: trip.travelDate,
+      departureTime: trip.departureTime,
+      vehicleType: trip.vehicleType,
 
-    //   paymentStatus: "pending",
-    //   bookingStatus: "pending",
-    // });
+      farePerPassenger,
+      numberOfPassengers: passengerCount,
+      seatNumbers,
 
+      couponCode: couponResult.couponCode,
+      originalTotalAmount,
+      discountPercentage,
+      discountAmount,
+      totalAmount,
 
-    // ===============================================================
-      const booking = await Booking.create({
-  tripId: trip._id,
-  bookingReference,
+      paymentStatus: "pending",
+      bookingStatus: "pending",
+    });
 
-  passengerName: passengerName.trim(),
-  passengerPhone: passengerPhone.trim(),
-  passengerEmail: email,
-
-  origin: trip.origin,
-  destination: trip.destination,
-  travelDate: trip.travelDate,
-  departureTime: trip.departureTime,
-  vehicleType: trip.vehicleType,
-
-  farePerPassenger,
-  numberOfPassengers: passengerCount,
-  seatNumbers,
-
-  // December promotion details
-  originalAmount,
-  discountAmount,
-  discountPercentage,
-
-  // Final amount customer pays
-  totalAmount,
-
-  paymentStatus: "pending",
-  bookingStatus: "pending",
-});
-
-
-    // ============================================================
-
-    // 13. Return the saved booking to the frontend.
+    // 18. Return booking details
     return res.status(201).json({
       message: "Booking created successfully. Payment is pending.",
+
       booking: {
         _id: booking._id,
         tripId: booking.tripId,
         bookingReference: booking.bookingReference,
+
         passengerName: booking.passengerName,
         passengerPhone: booking.passengerPhone,
         passengerEmail: booking.passengerEmail,
+
         origin: booking.origin,
         destination: booking.destination,
         travelDate: booking.travelDate,
         departureTime: booking.departureTime,
         vehicleType: booking.vehicleType,
+
         farePerPassenger: booking.farePerPassenger,
         numberOfPassengers: booking.numberOfPassengers,
         seatNumbers: booking.seatNumbers,
+
+        couponCode: booking.couponCode,
+        originalTotalAmount: booking.originalTotalAmount,
+        discountPercentage: booking.discountPercentage,
+        discountAmount: booking.discountAmount,
         totalAmount: booking.totalAmount,
+
         paymentStatus: booking.paymentStatus,
         bookingStatus: booking.bookingStatus,
-
-        // December promotion details
-
-        originalAmount: booking.originalAmount,
-discountAmount: booking.discountAmount,
-discountPercentage: booking.discountPercentage,
-
       },
     });
+
   } catch (error) {
     console.error("Create booking error:", error);
 
@@ -303,18 +332,25 @@ discountPercentage: booking.discountPercentage,
   }
 };
 
-// Get all bookings for the admin dashboard
+// ======================================================
+// GET ALL BOOKINGS FOR ADMIN DASHBOARD
+// ======================================================
+
 const getAllBookings = async (req, res) => {
   try {
     const bookings = await Booking.find()
       .sort({ createdAt: -1 })
-      .populate("tripId", "origin destination travelDate departureTime vehicleType");
+      .populate(
+        "tripId",
+        "origin destination travelDate departureTime vehicleType"
+      );
 
     return res.status(200).json({
       message: "Bookings retrieved successfully.",
       totalBookings: bookings.length,
       bookings,
     });
+
   } catch (error) {
     console.error("Get all bookings error:", error);
 
@@ -324,4 +360,7 @@ const getAllBookings = async (req, res) => {
   }
 };
 
-module.exports = { createBooking, getAllBookings };
+module.exports = {
+  createBooking,
+  getAllBookings,
+};

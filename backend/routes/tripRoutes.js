@@ -2,14 +2,82 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Trip = require("../models/Trip");
+const Booking = require("../models/Booking");
 
 const router = express.Router();
 
 // Official vehicle fares and capacities
+// const VEHICLE_OPTIONS = {
+//   regular: { fare: 12000, capacity: 7 },
+//   luxury: { fare: 25000, capacity: 4 },
+// };
+
+// Calculate available seats using paid and confirmed bookings.
+async function addTripAvailability(trips) {
+  const tripIds = trips.map((trip) => trip._id);
+
+  const bookings = await Booking.find({
+    tripId: { $in: tripIds },
+    paymentStatus: "paid",
+    bookingStatus: "confirmed",
+  }).select("tripId seatNumbers").lean();
+
+  const occupiedSeats = new Map();
+
+  bookings.forEach((booking) => {
+    const tripId = booking.tripId.toString();
+
+    if (!occupiedSeats.has(tripId)) {
+      occupiedSeats.set(tripId, new Set());
+    }
+
+    (booking.seatNumbers || []).forEach((seat) => {
+      occupiedSeats.get(tripId).add(seat);
+    });
+  });
+
+  return trips.map((trip) => {
+    const tripId = trip._id.toString();
+    const bookedSeats = occupiedSeats.get(tripId)?.size || 0;
+    const availableSeats = Math.max(0, trip.capacity - bookedSeats);
+    const isFull = availableSeats === 0;
+
+    return {
+      ...trip.toObject(),
+      bookedSeats,
+      availableSeats,
+      isFull,
+      availabilityStatus: isFull ? "FULL" : "AVAILABLE",
+    };
+  });
+}
+
+
+// Official vehicle fares and capacities
 const VEHICLE_OPTIONS = {
-  regular: { fare: 12000, capacity: 7 },
+  regular: { capacity: 7 },
   luxury: { fare: 25000, capacity: 4 },
 };
+
+// Get fare based on route and vehicle type
+function getTripFare(origin, destination, vehicleType) {
+  if (vehicleType === "luxury") {
+    return VEHICLE_OPTIONS.luxury.fare;
+  }
+
+  if (vehicleType === "regular") {
+    if (origin === "Abuja" && destination === "Kaduna") {
+      return 15000;
+    }
+
+    if (origin === "Kaduna" && destination === "Abuja") {
+      return 12000;
+    }
+  }
+
+  return null;
+}
+
 
 // Validate trip information before saving
 function validateTrip(data) {
@@ -47,7 +115,7 @@ function validateTrip(data) {
 }
 
 // GET /api/trips
-// Retrieve all trips
+// Retrieve all trips with availability information
 router.get("/", async (req, res) => {
   try {
     const trips = await Trip.find().sort({
@@ -55,12 +123,21 @@ router.get("/", async (req, res) => {
       departureTime: 1,
     });
 
-    res.status(200).json({ trips });
+    const tripsWithAvailability =
+      await addTripAvailability(trips);
+
+    res.status(200).json({
+      trips: tripsWithAvailability,
+    });
   } catch (error) {
     console.error("Get trips error:", error.message);
-    res.status(500).json({ message: "Unable to retrieve trips." });
+
+    res.status(500).json({
+      message: "Unable to retrieve trips.",
+    });
   }
 });
+
 
 // GET /api/trips/:id
 // Retrieve one trip
@@ -96,7 +173,16 @@ router.post("/", async (req, res) => {
     const { origin, destination, travelDate, departureTime, vehicleType } =
       req.body;
 
+    // const vehicle = VEHICLE_OPTIONS[vehicleType];
+
     const vehicle = VEHICLE_OPTIONS[vehicleType];
+const fare = getTripFare(origin, destination, vehicleType);
+
+if (fare === null) {
+  return res.status(400).json({
+    message: "Unable to determine the fare for this trip.",
+  });
+}
 
     const trip = await Trip.create({
       origin,
@@ -105,7 +191,7 @@ router.post("/", async (req, res) => {
       departureTime,
       vehicleType,
       vehicleNumber: req.body.vehicleNumber || "",
-      farePerPassenger: vehicle.fare,
+      farePerPassenger: fare,
       capacity: vehicle.capacity,
     });
 
@@ -153,14 +239,22 @@ router.put("/:id", async (req, res) => {
       return res.status(400).json({ message: validationError });
     }
 
+    // const vehicle = VEHICLE_OPTIONS[updatedData.vehicleType];
+
     const vehicle = VEHICLE_OPTIONS[updatedData.vehicleType];
+
+const fare = getTripFare(
+  updatedData.origin,
+  updatedData.destination,
+  updatedData.vehicleType
+);
 
     trip.origin = updatedData.origin;
     trip.destination = updatedData.destination;
     trip.travelDate = updatedData.travelDate;
     trip.departureTime = updatedData.departureTime;
     trip.vehicleType = updatedData.vehicleType;
-    trip.farePerPassenger = vehicle.fare;
+    trip.farePerPassenger = fare;
     trip.capacity = vehicle.capacity;
 
     if (req.body.vehicleNumber !== undefined) {

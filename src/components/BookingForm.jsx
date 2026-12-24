@@ -11,7 +11,6 @@ import {
   BusFront,
 } from "lucide-react";
 
-// const API_URL = "http://localhost:5000/api/trips";
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api/trips`;
 
@@ -24,6 +23,12 @@ function BookingForm() {
   const [vehicleType, setVehicleType] = useState("");
   const [selectedTripId, setSelectedTripId] = useState("");
   const [passengers, setPassengers] = useState("1");
+
+  // coupon 
+
+const [couponCode, setCouponCode] = useState("");
+const [couponApplied, setCouponApplied] = useState(false);
+const [couponMessage, setCouponMessage] = useState("");
 
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,51 +89,27 @@ function BookingForm() {
   // const totalFare = farePerPassenger * passengerCount;
 
 
-
 const passengerCount = Number(passengers);
 
 const farePerPassenger = Number(
   selectedTrip?.farePerPassenger ?? 0
 );
 
-// Calculate original fare
-const originalTotalFare =
-  farePerPassenger * passengerCount;
+const originalTotalFare = farePerPassenger * passengerCount;
 
-// Check booking date
+const couponEligible =
+  couponApplied &&
+  couponCode.trim().toUpperCase() === "CHONG10" &&
+  (origin === "Kaduna" && destination === "Abuja" ||
+    origin === "Abuja" && destination === "Kaduna") &&
+  travelDate >= "2026-12-24" &&
+  travelDate <= "2026-12-30";
 
-// Get current booking date in Nigeria
-const bookingDate = new Date().toLocaleDateString("en-CA", {
-  timeZone: "Africa/Lagos",
-});
-
-const isBookingEligible =
-  bookingDate >= "2026-11-29" &&
-  bookingDate <= "2026-12-07";
-
-// Check travel date
-const isTravelEligible =
-  travelDate >= "2026-12-01" &&
-  travelDate <= "2026-12-07";
-
-// Both conditions must be satisfied
-const isPromotionEligible =
-  isBookingEligible && isTravelEligible;
-
-// Calculate 10% discount
-const discountPercentage =
-  isPromotionEligible ? 10 : 0;
-
-const discountAmount = isPromotionEligible
+const discountAmount = couponEligible
   ? Math.round(originalTotalFare * 0.10)
   : 0;
 
-// Final amount
-const totalFare =
-  originalTotalFare - discountAmount;
-
-
-
+const totalFare = originalTotalFare - discountAmount;
 
 
 
@@ -137,9 +118,11 @@ const totalFare =
   // ===================================================================
 
   function resetTripSelection() {
-    setSelectedTripId("");
-    setPassengers("1");
-  }
+  setSelectedTripId("");
+  setPassengers("1");
+  setCouponApplied(false);
+  setCouponMessage("");
+}
 
   function handleOriginChange(event) {
     setOrigin(event.target.value);
@@ -172,6 +155,44 @@ const totalFare =
     resetTripSelection();
   }
 
+  function handleApplyCoupon() {
+  const code = couponCode.trim().toUpperCase();
+
+  if (!selectedTrip) {
+    setCouponApplied(false);
+    setCouponMessage("Please select a departure first.");
+    return;
+  }
+
+  if (code !== "CHONG10") {
+    setCouponApplied(false);
+    setCouponMessage("Invalid coupon code.");
+    return;
+  }
+
+  const eligibleRoute =
+    (origin === "Abuja" && destination === "Kaduna") ||
+    (origin === "Kaduna" && destination === "Abuja");
+
+  const eligibleDate =
+    travelDate >= "2026-12-24" &&
+    travelDate <= "2026-12-30";
+
+  if (!eligibleRoute || !eligibleDate) {
+    setCouponApplied(false);
+    setCouponMessage(
+      "This coupon is valid only for Abuja–Kaduna journeys from 24–30 December 2026."
+    );
+    return;
+  }
+
+  setCouponCode(code);
+  setCouponApplied(true);
+  setCouponMessage(
+    "CHONG10 accepted! Your 10% discount will be verified when your booking is processed."
+  );
+}
+
   function handleSubmit(event) {
     event.preventDefault();
 
@@ -203,26 +224,26 @@ const totalFare =
       return;
     }
 
-    const tripDetails = {
-      tripId: selectedTrip._id,
-      origin: selectedTrip.origin,
-      destination: selectedTrip.destination,
-      travelDate: String(selectedTrip.travelDate).slice(0, 10),
-      departureTime: selectedTrip.departureTime,
-      vehicleType: selectedTrip.vehicleType,
-      vehicleName:
-        selectedTrip.vehicleType === "regular" ? "Regular" : "Luxury",
-      vehicleCapacity: selectedTrip.capacity,
-      numberOfPassengers: passengerCount,
-      farePerPassenger: selectedTrip.farePerPassenger,
-      // totalFare,
+    if (couponCode.trim() && !couponApplied) {
+  alert("Please apply your coupon code or clear it before continuing.");
+  return;
+}
 
-      originalTotalFare,
-discountAmount,
-discountPercentage,
-totalFare,
-      
-    };
+  const tripDetails = {
+  tripId: selectedTrip._id,
+  origin: selectedTrip.origin,
+  destination: selectedTrip.destination,
+  travelDate: String(selectedTrip.travelDate).slice(0, 10),
+  departureTime: selectedTrip.departureTime,
+  vehicleType: selectedTrip.vehicleType,
+  vehicleName:
+    selectedTrip.vehicleType === "regular" ? "Regular" : "Luxury",
+  vehicleCapacity: selectedTrip.capacity,
+  numberOfPassengers: passengerCount,
+  farePerPassenger: selectedTrip.farePerPassenger,
+  totalFare,
+  couponCode: couponApplied ? "CHONG10" : "",
+};
 
     sessionStorage.setItem(
       "logistikusTrip",
@@ -377,13 +398,26 @@ totalFare,
               </select>
             </div>
 
-            <p className="mt-2 text-sm text-gray-500">
+            {/* <p className="mt-2 text-sm text-gray-500">
               {vehicleType === "regular"
                 ? "₦12,000 per passenger"
                 : vehicleType === "luxury"
                   ? "₦25,000 per passenger"
                   : "Select a vehicle to see its fare."}
-            </p>
+            </p> */}
+
+            <p className="mt-2 text-sm text-gray-500">
+  {vehicleType === "regular"
+    ? origin === "Abuja" && destination === "Kaduna"
+      ? "₦15,000 per passenger"
+      : "₦12,000 per passenger"
+    : vehicleType === "luxury"
+      ? "₦25,000 per passenger"
+      : "Select a vehicle to see its fare."}
+</p>
+
+
+
           </div>
 
           {/* Scheduled departure */}
@@ -492,11 +526,56 @@ totalFare,
             )}
           </div> */}
 
+{/* Coupon code */}
+<div className="rounded-lg border border-gray-200 p-4 md:col-span-2 lg:col-span-3">
+  <label
+    htmlFor="couponCode"
+    className="mb-2 block text-sm font-semibold text-brand-blue"
+  >
+    Event coupon code
+  </label>
 
+  <div className="flex flex-col gap-3 sm:flex-row">
+    <input
+      id="couponCode"
+      type="text"
+      value={couponCode}
+      onChange={(event) => {
+        setCouponCode(event.target.value.toUpperCase());
+        setCouponApplied(false);
+        setCouponMessage("");
+      }}
+      placeholder="Enter coupon code"
+      className="min-h-[48px] w-full rounded-lg border border-gray-200 px-4 text-sm uppercase outline-none focus:border-brand-teal"
+    />
 
+    <button
+      type="button"
+      onClick={handleApplyCoupon}
+      disabled={!selectedTrip || !couponCode.trim()}
+      className="min-h-[48px] rounded-lg bg-brand-blue px-6 text-sm font-semibold text-white transition hover:bg-brand-teal disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Apply Code
+    </button>
+  </div>
+
+  {couponMessage && (
+    <p
+      className={`mt-3 text-sm ${
+        couponApplied ? "text-green-600" : "text-red-600"
+      }`}
+    >
+      {couponMessage}
+    </p>
+  )}
+
+  <p className="mt-2 text-xs text-gray-500">
+    Entering coupon gives eligible passengers 10% off journeys between
+    Abuja and Kaduna from 24–30 December 2026.
+  </p>
+</div>
 {/* Fare summary */}
 <div className="rounded-lg bg-gray-50 p-4 md:col-span-2 lg:col-span-3">
-
   <p className="text-sm font-semibold text-brand-blue">
     Booking summary
   </p>
@@ -505,7 +584,9 @@ totalFare,
     <>
       <div className="mt-3 flex justify-between text-sm text-gray-600">
         <span>Fare per passenger</span>
-        <span>₦{farePerPassenger.toLocaleString("en-NG")}</span>
+        <span>
+          ₦{farePerPassenger.toLocaleString("en-NG")}
+        </span>
       </div>
 
       <div className="mt-2 flex justify-between text-sm text-gray-600">
@@ -513,35 +594,58 @@ totalFare,
         <span>{passengerCount}</span>
       </div>
 
-      <div className="mt-2 flex justify-between text-sm text-gray-600">
-        <span>Original total fare</span>
-        <span>₦{originalTotalFare.toLocaleString("en-NG")}</span>
+      <div className="mt-3 flex justify-between text-sm text-gray-600">
+        <span>Original total</span>
+        <span>
+          ₦{originalTotalFare.toLocaleString("en-NG")}
+        </span>
       </div>
 
-      {isPromotionEligible && (
-        <div className="mt-3 flex justify-between text-sm font-semibold text-green-600">
-          <span>December promotion (10%)</span>
-          <span>
-            -₦{discountAmount.toLocaleString("en-NG")}
-          </span>
-        </div>
+      {couponEligible && (
+        <>
+          <div className="mt-3 rounded-lg bg-green-50 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-green-700">
+                CHONG10 applied
+              </span>
+              <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700">
+                10% OFF
+              </span>
+            </div>
+
+            <p className="mt-1 text-xs text-green-600">
+              Chong Dovetail event discount successfully applied.
+            </p>
+          </div>
+
+          <div className="mt-3 flex justify-between text-sm">
+            <span className="text-green-700">
+              Discount (10%)
+            </span>
+            <span className="font-semibold text-green-700">
+              -₦{discountAmount.toLocaleString("en-NG")}
+            </span>
+          </div>
+        </>
       )}
 
       <div className="mt-4 border-t border-gray-200 pt-3">
-        <p className="text-sm text-gray-500">
-          Total amount to pay
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-semibold text-gray-600">
+            Total amount to pay
+          </p>
+
+          {couponEligible && (
+            <p className="text-sm text-gray-400 line-through">
+              ₦{originalTotalFare.toLocaleString("en-NG")}
+            </p>
+          )}
+        </div>
 
         <p className="mt-1 text-2xl font-bold text-brand-blue">
           ₦{totalFare.toLocaleString("en-NG")}
         </p>
       </div>
-
-      {isPromotionEligible && (
-        <p className="mt-2 text-sm font-medium text-green-600">
-          Congratulations! Your 10% December discount has been applied.
-        </p>
-      )}
 
       <p className="mt-2 text-sm text-gray-500">
         {passengerCount} passenger
@@ -556,21 +660,11 @@ totalFare,
   )}
 
   {!selectedTrip && (
-    <>
-      <p className="mt-2 text-sm text-gray-500">
-        Select an available departure to see your fare.
-      </p>
-    </>
+    <p className="mt-2 text-sm text-gray-500">
+      Select an available departure to see your fare.
+    </p>
   )}
 </div>
-
-
-          {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 md:col-span-2 lg:col-span-3">
-              {error}
-            </p>
-          )}
-
           {/* Continue */}
           <button
             type="submit"

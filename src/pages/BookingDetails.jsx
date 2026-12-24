@@ -64,51 +64,82 @@ function BookingDetails() {
     }).format(Number(amount));
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  
+function handleSubmit(event) {
+  event.preventDefault();
 
-    if (
-      !tripDetails ||
-      !tripDetails.origin ||
-      !tripDetails.destination ||
-      !tripDetails.travelDate ||
-      !tripDetails.numberOfPassengers
-    ) {
-      alert("Please select your trip before entering passenger details.");
-      navigate("/");
-      return;
-    }
-
-    if (tripDetails.origin === tripDetails.destination) {
-      alert("Your departure and destination cannot be the same.");
-      navigate("/");
-      return;
-    }
-
-    const normalizedPhone = passengerPhone
-      .trim()
-      .replace(/[\s()-]/g, "");
-
-    // Allow international numbers, including Nigerian numbers.
-    if (!/^\+?\d{7,15}$/.test(normalizedPhone)) {
-      alert("Please enter a valid phone number.");
-      return;
-    }
-
-    const passengerDetails = {
-      ...tripDetails,
-      passengerName: passengerName.trim(),
-      passengerPhone: normalizedPhone,
-      passengerEmail: passengerEmail.trim().toLowerCase(),
-    };
-
-    sessionStorage.setItem(
-      "logistikusPassenger",
-      JSON.stringify(passengerDetails)
-    );
-
-    navigate("/booking-review");
+  if (
+    !tripDetails ||
+    !tripDetails.origin ||
+    !tripDetails.destination ||
+    !tripDetails.travelDate ||
+    !tripDetails.numberOfPassengers
+  ) {
+    alert("Please select your trip before entering passenger details.");
+    navigate("/");
+    return;
   }
+
+  if (tripDetails.origin === tripDetails.destination) {
+    alert("Your departure and destination cannot be the same.");
+    navigate("/");
+    return;
+  }
+
+  const normalizedPhone = passengerPhone
+    .trim()
+    .replace(/[\s()-]/g, "");
+
+  if (!/^\+?\d{7,15}$/.test(normalizedPhone)) {
+    alert("Please enter a valid phone number.");
+    return;
+  }
+
+  const couponCode = (tripDetails.couponCode || "").trim().toUpperCase();
+
+  const travelDate = String(tripDetails.travelDate).slice(0, 10);
+
+  const eligibleRoute =
+    (tripDetails.origin === "Kaduna" && tripDetails.destination === "Abuja") ||
+    (tripDetails.origin === "Abuja" && tripDetails.destination === "Kaduna");
+
+  const eligibleDate =
+    travelDate >= "2026-12-24" && travelDate <= "2026-12-30";
+
+  const couponEligible =
+    couponCode === "CHONG10" && eligibleRoute && eligibleDate;
+
+  const originalTotal =
+    Number(tripDetails.farePerPassenger) *
+    Number(tripDetails.numberOfPassengers);
+
+  const discountAmount = couponEligible
+    ? Math.round(originalTotal * 0.10)
+    : 0;
+
+  const discountedTotal = originalTotal - discountAmount;
+
+  const passengerDetails = {
+    ...tripDetails,
+    passengerName: passengerName.trim(),
+    passengerPhone: normalizedPhone,
+    passengerEmail: passengerEmail.trim().toLowerCase(),
+
+    originalTotal,
+    discountAmount,
+    totalFare: discountedTotal,
+    couponCode: couponEligible ? "CHONG10" : "",
+    discountPercentage: couponEligible ? 10 : 0,
+  };
+
+  sessionStorage.setItem(
+    "logistikusPassenger",
+    JSON.stringify(passengerDetails)
+  );
+
+  navigate("/booking-review");
+}
+
 
   return (
     <>
@@ -216,43 +247,125 @@ function BookingDetails() {
                   </div>
                 </div>
 
-             
 <div className="mt-5 space-y-3 border-t border-gray-200 pt-4">
   <div className="flex justify-between gap-3 text-sm">
-    <span className="text-gray-600">Original total fare</span>
+    <span className="text-gray-600">Fare per passenger</span>
     <span className="font-medium text-gray-800">
-      {formatFare(tripDetails.originalTotalFare)}
+      {formatFare(tripDetails.farePerPassenger)}
     </span>
   </div>
 
-  {tripDetails.discountAmount > 0 && (
-    <div className="flex justify-between gap-3 text-sm">
-      <span className="font-medium text-green-700">
-        December promotion (10% off)
-      </span>
-      <span className="font-semibold text-green-700">
-        -{formatFare(tripDetails.discountAmount)}
-      </span>
-    </div>
-  )}
-
-  <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-3">
-    <div className="flex items-center gap-2">
-      <Banknote size={20} className="text-brand-teal" />
-      <span className="font-semibold text-gray-700">
-        Total to pay
-      </span>
-    </div>
-
-    <p className="text-lg font-bold text-brand-blue">
-      {formatFare(tripDetails.totalFare)}
-    </p>
+  <div className="flex justify-between gap-3 text-sm">
+    <span className="text-gray-600">Number of passengers</span>
+    <span className="font-medium text-gray-800">
+      {tripDetails.numberOfPassengers}
+    </span>
   </div>
-</div>
 
-              </div>
+  {(() => {
+    const couponCode = (tripDetails.couponCode || "").trim().toUpperCase();
+
+    const travelDate = String(tripDetails.travelDate || "").slice(0, 10);
+
+    const eligibleRoute =
+      (tripDetails.origin === "Kaduna" &&
+        tripDetails.destination === "Abuja") ||
+      (tripDetails.origin === "Abuja" &&
+        tripDetails.destination === "Kaduna");
+
+    const eligibleDate =
+      travelDate >= "2026-12-24" &&
+      travelDate <= "2026-12-30";
+
+    const couponEligible =
+      couponCode === "CHONG10" &&
+      eligibleRoute &&
+      eligibleDate;
+
+    const originalTotal =
+      Number(tripDetails.farePerPassenger) *
+      Number(tripDetails.numberOfPassengers);
+
+    const discountAmount = couponEligible
+      ? Math.round(originalTotal * 0.10)
+      : 0;
+
+    const discountedTotal = originalTotal - discountAmount;
+
+    return (
+      <>
+        {couponCode === "CHONG10" && (
+          <div className="rounded-lg bg-green-50 p-3">
+            {couponEligible ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-green-700">
+                    CHONG10 applied
+                  </p>
+                  <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700">
+                    10% OFF
+                  </span>
+                </div>
+
+                <p className="mt-1 text-xs text-green-600">
+                  Chong Dovetail event discount successfully applied.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-amber-700">
+                CHONG10 is not valid for this route or travel date.
+              </p>
+            )}
+          </div>
+        )}
+
+        {couponEligible && (
+          <>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-gray-600">Original total</span>
+              <span className="font-medium text-gray-800">
+                {formatFare(originalTotal)}
+              </span>
+            </div>
+
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-green-700">Event discount (10%)</span>
+              <span className="font-semibold text-green-700">
+                -{formatFare(discountAmount)}
+              </span>
+            </div>
+          </>
+        )}
+
+        <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-3">
+          <div className="flex items-center gap-2">
+            <Banknote size={20} className="text-brand-teal" />
+            <span className="font-semibold text-gray-700">
+              Estimated total
+            </span>
+          </div>
+
+          <div className="text-right">
+            {couponEligible && (
+              <p className="text-xs text-gray-400 line-through">
+                {formatFare(originalTotal)}
+              </p>
             )}
 
+            <p className="text-lg font-bold text-brand-blue">
+              {formatFare(discountedTotal)}
+            </p>
+          </div>
+        </div>
+      </>
+    );
+  })()}
+</div>
+
+</div>
+)}  
+
+            
             {/* Passenger form */}
             <form onSubmit={handleSubmit} className="mt-8 space-y-5">
               <div>

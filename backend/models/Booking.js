@@ -64,6 +64,34 @@ const bookingSchema = new mongoose.Schema(
       default: 1,
     },
 
+    // Coupon information
+    couponCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "",
+    },
+
+    originalTotalAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+
+    discountPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+
+    discountAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
     bookingReference: {
       type: String,
       unique: true,
@@ -71,14 +99,21 @@ const bookingSchema = new mongoose.Schema(
     },
 
     tripId: {
-  type: require("mongoose").Schema.Types.ObjectId,
-  ref: "Trip",
-  index: true,
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Trip",
+      index: true,
+    },
 
     seatNumbers: {
       type: [String],
       default: [],
+    },
+
+    // Final amount payable after any discount
+    totalAmount: {
+      type: Number,
+      required: true,
+      min: 0,
     },
 
     paymentStatus: {
@@ -88,14 +123,14 @@ const bookingSchema = new mongoose.Schema(
     },
 
     passengerConfirmationEmailSent: {
-  type: Boolean,
-  default: false,
-},
+      type: Boolean,
+      default: false,
+    },
 
-adminNotificationEmailSent: {
-  type: Boolean,
-  default: false,
-},
+    adminNotificationEmailSent: {
+      type: Boolean,
+      default: false,
+    },
 
     paystackReference: {
       type: String,
@@ -105,51 +140,9 @@ adminNotificationEmailSent: {
 
     bookingStatus: {
       type: String,
-      enum: ["confirmed", "pending", "cancelled"],
+      enum: ["confirmed", "pending", "cancelled", "refund_required"],
       default: "pending",
     },
-
-    // totalAmount: {
-    //   type: Number,
-    //   required: true,
-    //   min: 0,
-    // },
-
-
-    // ============================================
-
-        // December promotional discount
-
-
-
-   originalAmount: {
-  type: Number,
-  required: true,
-  min: 0,
-},
-
-    discountAmount: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
-
-    discountPercentage: {
-      type: Number,
-      default: 0,
-      min: 0,
-      max: 100,
-    },
-
-    totalAmount: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
-
-    // =======================================
-
-
   },
   { timestamps: true }
 );

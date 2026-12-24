@@ -50,6 +50,14 @@ const tripSchema = new mongoose.Schema(
       min: 1,
     },
 
+    // Used to safely coordinate simultaneous seat allocations.
+seatAllocationVersion: {
+  type: Number,
+  default: 0,
+},
+
+
+
     status: {
       type: String,
       enum: ["scheduled", "cancelled", "completed"],

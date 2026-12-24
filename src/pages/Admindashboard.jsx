@@ -160,54 +160,68 @@ async function fetchAllBookings() {
 }
 
   // Load scheduled trips from MongoDB
+   // "http://localhost:5000/api/trips"
 
-  async function fetchTrips() {
+async function fetchTrips() {
+  const apiUrl = `${import.meta.env.VITE_API_URL}/api/trips`;
+
+  try {
+    setTripsLoading(true);
+    setTripsError("");
+
+    console.log("Fetching trips from:", apiUrl);
+
+    const response = await fetch(apiUrl);
+
+    const responseText = await response.text();
+
+    let data;
+
     try {
-      setTripsLoading(true);
-      setTripsError("");
+      data = JSON.parse(responseText);
+    } catch {
+      console.error("Trips API returned non-JSON:", responseText);
 
-      const response = await fetch(
-        // "http://localhost:5000/api/trips"
-        `${import.meta.env.VITE_API_URL}/api/trips`
+      throw new Error(
+        `The Trips API returned HTML instead of JSON. Check your API URL: ${apiUrl}`
       );
-
-      const data = await response.json();
-
-      console.log("Trips API response:", data);
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Failed to load trips."
-        );
-      }
-
-      // Support either an array or an object containing a trips array.
-      const tripsList = Array.isArray(data)
-        ? data
-        : Array.isArray(data.trips)
-          ? data.trips
-          : [];
-
-      console.log("Trips being displayed:", tripsList);
-
-setTrips(
-  [...tripsList].sort(
-    (a, b) =>
-      new Date(b.createdAt || b.travelDate) -
-      new Date(a.createdAt || a.travelDate)
-  )
-);
-
-
-    } catch (err) {
-      console.error("Fetch trips error:", err);
-      setTripsError(
-        err.message || "Unable to load trips. Please try again."
-      );
-    } finally {
-      setTripsLoading(false);
     }
+
+    console.log("Trips API response:", data);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || `Failed to load trips (${response.status}).`
+      );
+    }
+
+    const tripsList = Array.isArray(data)
+      ? data
+      : Array.isArray(data.trips)
+        ? data.trips
+        : [];
+
+    console.log("Trips being displayed:", tripsList);
+
+    setTrips(
+      [...tripsList].sort(
+        (a, b) =>
+          new Date(b.createdAt || b.travelDate) -
+          new Date(a.createdAt || a.travelDate)
+      )
+    );
+
+  } catch (err) {
+    console.error("Fetch trips error:", err);
+
+    setTripsError(
+      err.message || "Unable to load trips. Please try again."
+    );
+  } finally {
+    setTripsLoading(false);
   }
+}
+
 
 
   // Schedule a new trip
@@ -358,38 +372,48 @@ setTrips(
     return time || "—";
   }
 
-  function formatStatus(status) {
-    return status
-      ? status.charAt(0).toUpperCase() + status.slice(1)
-      : "Unknown";
+function formatStatus(status) {
+  if (!status) return "Unknown";
+
+  return status
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+ function statusClass(status) {
+  if (
+    status === "paid" ||
+    status === "confirmed" ||
+    status === "scheduled"
+  ) {
+    return "bg-green-100 text-green-700";
   }
 
-  function statusClass(status) {
-    if (
-      status === "paid" ||
-      status === "confirmed" ||
-      status === "scheduled"
-    ) {
-      return "bg-green-100 text-green-700";
-    }
-
-    if (status === "pending") {
-      return "bg-yellow-100 text-yellow-700";
-    }
-
-    if (
-      status === "failed" ||
-      status === "cancelled"
-    ) {
-      return "bg-red-100 text-red-700";
-    }
-
-    if (status === "completed") {
-      return "bg-blue-100 text-blue-700";
-    }
-
-    return "bg-gray-100 text-gray-700";
+  if (
+    status === "pending"
+  ) {
+    return "bg-yellow-100 text-yellow-700";
   }
+
+  if (
+    status === "refund_required"
+  ) {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (
+    status === "failed" ||
+    status === "cancelled"
+  ) {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (status === "completed") {
+    return "bg-blue-100 text-blue-700";
+  }
+
+  return "bg-gray-100 text-gray-700";
+}
 
   // Filter bookings by search term, payment status and booking status
 const filteredBookings = allBookings.filter((booking) => {
@@ -733,7 +757,7 @@ const filteredBookings = allBookings.filter((booking) => {
     </div>
 
     {/* Booking summary */}
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div className="rounded-xl bg-white p-5 shadow-sm">
         <p className="text-sm text-gray-500">Total Bookings</p>
         <h3 className="mt-2 text-2xl font-bold text-gray-900">
@@ -742,13 +766,15 @@ const filteredBookings = allBookings.filter((booking) => {
       </div>
 
       <div className="rounded-xl bg-white p-5 shadow-sm">
-        <p className="text-sm text-gray-500">Paid Bookings</p>
-        <h3 className="mt-2 text-2xl font-bold text-green-600">
-          {allBookings.filter(
-            (booking) => booking.paymentStatus === "paid"
-          ).length}
-        </h3>
-      </div>
+  <p className="text-sm text-gray-500">Confirmed & Paid</p>
+  <h3 className="mt-2 text-2xl font-bold text-green-600">
+    {allBookings.filter(
+      (booking) =>
+        booking.paymentStatus === "paid" &&
+        booking.bookingStatus === "confirmed"
+    ).length}
+  </h3>
+</div>
 
       <div className="rounded-xl bg-white p-5 shadow-sm">
         <p className="text-sm text-gray-500">Pending Payments</p>
@@ -759,6 +785,15 @@ const filteredBookings = allBookings.filter((booking) => {
         </h3>
       </div>
     </div>
+
+    <div className="rounded-xl bg-white p-5 shadow-sm">
+  <p className="text-sm text-gray-500">Refund Required</p>
+  <h3 className="mt-2 text-2xl font-bold text-red-600">
+    {allBookings.filter(
+      (booking) => booking.bookingStatus === "refund_required"
+    ).length}
+  </h3>
+</div>
 
     {/* Search and filters */}
     <div className="flex flex-col gap-3 rounded-xl bg-white p-5 shadow-sm lg:flex-row">
@@ -790,6 +825,7 @@ const filteredBookings = allBookings.filter((booking) => {
         <option value="confirmed">Confirmed</option>
         <option value="pending">Pending</option>
         <option value="cancelled">Cancelled</option>
+        <option value="refund_required">Refund Required</option>
       </select>
     </div>
 
@@ -1051,25 +1087,36 @@ const filteredBookings = allBookings.filter((booking) => {
                   </select>
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
-                    Vehicle Type
-                  </label>
-                  <select
-                    value={tripForm.vehicleType}
-                    onChange={(event) =>
-                      setTripForm({
-                        ...tripForm,
-                        vehicleType: event.target.value,
-                      })
-                    }
-                    className="w-full rounded-lg border border-gray-300 p-3"
-                    required
-                  >
-                    <option value="regular">Regular — ₦12,000</option>
-                    <option value="luxury">Luxury — ₦25,000</option>
-                  </select>
-                </div>
+            <div>
+  <label className="mb-2 block text-sm font-medium text-gray-700">
+    Vehicle Type
+  </label>
+
+  <select
+    value={tripForm.vehicleType}
+    onChange={(event) =>
+      setTripForm({
+        ...tripForm,
+        vehicleType: event.target.value,
+      })
+    }
+    className="w-full rounded-lg border border-gray-300 p-3"
+    required
+  >
+    <option value="regular">
+      Regular — ₦{
+        tripForm.origin === "Abuja" &&
+        tripForm.destination === "Kaduna"
+          ? "15,000"
+          : "12,000"
+      }
+    </option>
+
+    <option value="luxury">
+      Luxury — ₦25,000
+    </option>
+  </select>
+</div>
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-gray-700">
@@ -1130,7 +1177,7 @@ const filteredBookings = allBookings.filter((booking) => {
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[950px] text-left text-sm">
+                  <table className="w-full min-w-[1100px] text-left text-sm">
                     <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                       <tr>
                         <th className="px-6 py-4">Route</th>
@@ -1139,8 +1186,9 @@ const filteredBookings = allBookings.filter((booking) => {
                         <th className="px-6 py-4">Vehicle</th>
                         <th className="px-6 py-4">Vehicle Number</th>
                         <th className="px-6 py-4">Fare</th>
-                        <th className="px-6 py-4">Capacity</th>
-                        <th className="px-6 py-4">Status</th>
+                        <th className="px-6 py-4">Seats</th>
+                        <th className="px-6 py-4">Availability</th>
+                        <th className="px-6 py-4">Trip Status</th>
                         <th className="px-6 py-4">Actions</th>
                       </tr>
                     </thead>
@@ -1185,9 +1233,21 @@ const filteredBookings = allBookings.filter((booking) => {
                             ₦{Number(trip.farePerPassenger).toLocaleString("en-NG")}
                           </td>
 
-                          <td className="whitespace-nowrap px-6 py-4 text-gray-600">
-                            {trip.capacity}
-                          </td>
+                         <td className="whitespace-nowrap px-6 py-4 font-medium text-gray-700">
+                           {trip.bookedSeats || 0} / {trip.capacity}
+                            </td>
+
+                            <td className="whitespace-nowrap px-6 py-4">
+  <span
+    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+      trip.isFull
+        ? "bg-red-100 text-red-700"
+        : "bg-green-100 text-green-700"
+    }`}
+  >
+    {trip.isFull ? "FULL" : "AVAILABLE"}
+  </span>
+</td>
 
                           <td className="whitespace-nowrap px-6 py-4">
                             <span

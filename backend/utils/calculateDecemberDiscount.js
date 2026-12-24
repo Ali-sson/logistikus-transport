@@ -1,4 +1,3 @@
-
 const calculateDecemberDiscount = (
   amount,
   travelDate,
@@ -10,7 +9,7 @@ const calculateDecemberDiscount = (
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).formatToParts(date);
+    }).formatToParts(new Date(date));
 
     const dateValues = {};
 
@@ -22,18 +21,15 @@ const calculateDecemberDiscount = (
   };
 
   const bookingDate = getLagosDate(bookingDateInput);
-
-  const travelDateString = new Date(travelDate)
-    .toISOString()
-    .slice(0, 10);
+  const travelDateString = getLagosDate(travelDate);
 
   const validBookingDate =
-    bookingDate >= "2026-11-29" &&
-    bookingDate <= "2026-12-07";
+    bookingDate >= "2026-12-23" &&
+    bookingDate <= "2026-12-30";
 
   const validTravelDate =
-    travelDateString >= "2026-12-01" &&
-    travelDateString <= "2026-12-07";
+    travelDateString >= "2026-12-24" &&
+    travelDateString <= "2026-12-30";
 
   if (!validBookingDate || !validTravelDate) {
     return {
