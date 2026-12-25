@@ -18,7 +18,7 @@ function PromotionPopup() {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-3 py-4">
 
-      <div className="relative w-full max-w-2xl rounded-xl bg-white p-2 shadow-2xl">
+      <div className="relative w-1/2 max-w-2xl rounded-xl bg-white p-2 shadow-2xl">
 
         {/* Close button */}
         <button
@@ -31,7 +31,7 @@ function PromotionPopup() {
 
         {/* Promotion flyer */}
         <img
-          src="/images/Flier.jpeg"
+          src="/images/Chongdovetail.png"
           alt="Logistikus Travels December promotion: Enjoy 10% discount"
           className="max-h-[75vh] w-full rounded-lg object-contain"
         />
