@@ -34,6 +34,8 @@ function PromotionPopup() {
           src="/images/Chongdovetail.webp"
           alt="Logistikus Travels December promotion: Enjoy 10% discount"
           className="max-h-[75vh] w-full rounded-lg object-contain"
+           loading="lazy"
+          decoding="async"
         />
 
         {/* Book now button */}
