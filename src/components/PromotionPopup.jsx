@@ -31,7 +31,7 @@ function PromotionPopup() {
 
         {/* Promotion flyer */}
         <img
-          src="/images/Chongdovetail.png"
+          src="/images/Chongdovetail.webp"
           alt="Logistikus Travels December promotion: Enjoy 10% discount"
           className="max-h-[75vh] w-full rounded-lg object-contain"
         />
